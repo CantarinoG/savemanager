@@ -63,8 +63,9 @@ pub struct ExtraIds {
 }
 
 impl PathRule {
+    /// Untagged rules count as saves so that hand-written overrides can omit tags.
     pub fn is_save(&self) -> bool {
-        self.tags.iter().any(|t| t == "save")
+        self.tags.is_empty() || self.tags.iter().any(|t| t == "save")
     }
 }
 
@@ -110,6 +111,33 @@ pub fn search<'a>(games: &'a Games, query: &str) -> Vec<(&'a String, &'a Game)> 
         .iter()
         .filter(|(name, _)| name.to_lowercase().contains(&q))
         .collect()
+}
+
+/// Find one game by a user-supplied name: exact title (case-insensitive),
+/// following one alias hop, otherwise a unique substring match.
+pub fn find<'a>(games: &'a Games, name: &str) -> Result<(&'a String, &'a Game)> {
+    let lower = name.to_lowercase();
+    if let Some((title, game)) = games.iter().find(|(t, _)| t.to_lowercase() == lower) {
+        if let Some(target) = &game.alias {
+            if let Some(entry) = games.get_key_value(target) {
+                return Ok(entry);
+            }
+        }
+        return Ok((title, game));
+    }
+    let mut matches = search(games, name);
+    match matches.len() {
+        0 => anyhow::bail!("no game matches {name:?}"),
+        1 => Ok(matches.remove(0)),
+        n => {
+            let shown: Vec<&str> = matches.iter().take(10).map(|(t, _)| t.as_str()).collect();
+            anyhow::bail!(
+                "{n} games match {name:?}, be more specific: {}{}",
+                shown.join(", "),
+                if n > 10 { ", ..." } else { "" }
+            )
+        }
+    }
 }
 
 #[cfg(test)]
@@ -176,6 +204,19 @@ Other Game:
         let dir = tempfile::tempdir().unwrap();
         let games = load_all(&dir.path().join("a.yaml"), &dir.path().join("b.yaml")).unwrap();
         assert!(games.is_empty());
+    }
+
+    #[test]
+    fn find_exact_unique_alias_and_ambiguous() {
+        let games = parse(
+            "Alpha Game:\n  files: {}\nBeta Game:\n  files: {}\nNick:\n  alias: Beta Game\n",
+        )
+        .unwrap();
+        assert_eq!(find(&games, "alpha game").unwrap().0, "Alpha Game");
+        assert_eq!(find(&games, "alph").unwrap().0, "Alpha Game");
+        assert_eq!(find(&games, "nick").unwrap().0, "Beta Game");
+        assert!(find(&games, "game").is_err());
+        assert!(find(&games, "zzz").is_err());
     }
 
     #[test]

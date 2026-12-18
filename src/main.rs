@@ -1,5 +1,6 @@
 mod manifest;
 mod paths;
+mod resolve;
 mod update;
 
 use anyhow::Result;
@@ -23,6 +24,11 @@ enum Command {
         /// Case-insensitive title filter
         query: Option<String>,
     },
+    /// Show the save paths found on this machine for a game
+    Where {
+        /// Game title (exact, or a unique part of it)
+        game: String,
+    },
 }
 
 fn main() -> Result<()> {
@@ -43,6 +49,18 @@ fn main() -> Result<()> {
             }
             for (name, _) in manifest::search(&games, query.as_deref().unwrap_or("")) {
                 println!("{name}");
+            }
+        }
+        Command::Where { game } => {
+            let games = manifest::load_all(&paths.manifest, &paths.overrides)?;
+            let (title, entry) = manifest::find(&games, &game)?;
+            let found = resolve::save_paths(entry, &resolve::Env::detect());
+            println!("{title}");
+            if found.is_empty() {
+                println!("  no save files found on this machine");
+            }
+            for p in found {
+                println!("  {}", p.display());
             }
         }
     }
