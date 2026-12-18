@@ -21,6 +21,13 @@ fn remember(paths: &Paths, title: &str) {
     let _ = std::fs::write(&paths.last_game, title);
 }
 
+/// The game last saved or loaded, if any.
+pub fn last_game(paths: &Paths) -> Option<String> {
+    let text = std::fs::read_to_string(&paths.last_game).ok()?;
+    let title = text.trim();
+    (!title.is_empty()).then(|| title.to_string())
+}
+
 fn current_paths(games: &Games, title: &str) -> Result<Vec<std::path::PathBuf>> {
     let game = games.get(title).with_context(|| format!("unknown game {title:?}"))?;
     Ok(resolve::save_paths(game, &Env::detect()))

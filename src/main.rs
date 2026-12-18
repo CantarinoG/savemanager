@@ -1,5 +1,8 @@
 mod actions;
+mod detect;
+mod hotkey;
 mod manifest;
+mod notify;
 mod paths;
 mod resolve;
 mod snapshot;
@@ -46,6 +49,10 @@ enum Command {
         /// Snapshot id (or unique prefix) from `snapshots`
         #[arg(short, long)]
         snapshot: Option<String>,
+    },
+    /// Save or load the running game and show a notification (bind this to a key)
+    Hotkey {
+        action: hotkey::Action,
     },
     /// List a game's snapshots
     Snapshots {
@@ -99,6 +106,11 @@ fn main() -> Result<()> {
             println!("Loaded {title}: {}", loaded.snapshot.id);
             if let Some(s) = loaded.safety {
                 println!("Previous state kept as {}", s.id);
+            }
+        }
+        Command::Hotkey { action } => {
+            if hotkey::run(&paths, action).is_err() {
+                std::process::exit(1);
             }
         }
         Command::Snapshots { game } => {
