@@ -12,6 +12,8 @@ pub struct Paths {
     pub manifest: PathBuf,
     /// User-maintained games file (additions and overrides).
     pub overrides: PathBuf,
+    /// Root of all saved snapshots.
+    pub snapshots: PathBuf,
 }
 
 impl Paths {
@@ -21,6 +23,7 @@ impl Paths {
         Ok(Self {
             manifest: dirs.data_dir().join("manifest.yaml"),
             overrides: dirs.config_dir().join("games.yaml"),
+            snapshots: dirs.data_dir().join("snapshots"),
         })
     }
 }
