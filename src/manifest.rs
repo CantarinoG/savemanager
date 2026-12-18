@@ -70,6 +70,7 @@ impl PathRule {
 }
 
 /// Parse a manifest from YAML text.
+#[cfg(test)]
 pub fn parse(text: &str) -> Result<Games> {
     serde_yaml::from_str(text).context("invalid manifest YAML")
 }
