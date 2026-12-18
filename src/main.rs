@@ -1,10 +1,14 @@
+mod actions;
+mod detect;
+mod hotkey;
 mod manifest;
+mod notify;
 mod paths;
 mod resolve;
 mod snapshot;
 mod update;
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use clap::{Parser, Subcommand};
 
 use crate::paths::Paths;
@@ -46,6 +50,10 @@ enum Command {
         #[arg(short, long)]
         snapshot: Option<String>,
     },
+    /// Save or load the running game and show a notification (bind this to a key)
+    Hotkey {
+        action: hotkey::Action,
+    },
     /// List a game's snapshots
     Snapshots {
         /// Game title (exact, or a unique part of it)
@@ -86,21 +94,23 @@ fn main() -> Result<()> {
             }
         }
         Command::Save { game, label } => {
-            let (title, targets) = locate(&paths, &game)?;
-            let snap = snapshot::save(&paths.snapshots, &title, &targets, label.as_deref())?;
-            println!("Saved {title}: {} ({} paths)", snap.id, targets.len());
+            let games = manifest::load_all(&paths.manifest, &paths.overrides)?;
+            let (title, _) = manifest::find(&games, &game)?;
+            let snap = actions::save(&paths, &games, title, label.as_deref())?;
+            println!("Saved {title}: {} ({} paths)", snap.id, snap.meta.entries.len());
         }
         Command::Load { game, snapshot: id } => {
-            let (title, targets) = locate_allow_empty(&paths, &game)?;
-            let snap = match id {
-                Some(id) => snapshot::find(&paths.snapshots, &title, &id)?,
-                None => snapshot::latest(&paths.snapshots, &title)
-                    .with_context(|| format!("no snapshots for {title}"))?,
-            };
-            let safety = snapshot::load(&paths.snapshots, &snap, &targets)?;
-            println!("Loaded {title}: {}", snap.id);
-            if let Some(s) = safety {
+            let games = manifest::load_all(&paths.manifest, &paths.overrides)?;
+            let (title, _) = manifest::find(&games, &game)?;
+            let loaded = actions::load(&paths, &games, title, id.as_deref())?;
+            println!("Loaded {title}: {}", loaded.snapshot.id);
+            if let Some(s) = loaded.safety {
                 println!("Previous state kept as {}", s.id);
+            }
+        }
+        Command::Hotkey { action } => {
+            if hotkey::run(&paths, action).is_err() {
+                std::process::exit(1);
             }
         }
         Command::Snapshots { game } => {
@@ -115,20 +125,4 @@ fn main() -> Result<()> {
         }
     }
     Ok(())
-}
-
-/// Resolve a game name to its title and the save paths that exist now.
-fn locate_allow_empty(paths: &Paths, name: &str) -> Result<(String, Vec<std::path::PathBuf>)> {
-    let games = manifest::load_all(&paths.manifest, &paths.overrides)?;
-    let (title, entry) = manifest::find(&games, name)?;
-    Ok((title.clone(), resolve::save_paths(entry, &resolve::Env::detect())))
-}
-
-/// Like [`locate_allow_empty`], but fails when no save files exist.
-fn locate(paths: &Paths, name: &str) -> Result<(String, Vec<std::path::PathBuf>)> {
-    let (title, targets) = locate_allow_empty(paths, name)?;
-    if targets.is_empty() {
-        anyhow::bail!("no save files found for {title}; check `savemanager where`");
-    }
-    Ok((title, targets))
 }

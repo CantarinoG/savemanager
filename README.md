@@ -25,6 +25,27 @@ savemanager snapshots <game>          # list snapshots
 current files as an automatic `before-load` snapshot (the last 10 are kept),
 so a load can always be undone with `load -s <that id>`.
 
+### Hotkeys (sway)
+
+`savemanager hotkey save|load` acts on the game you are playing and shows a
+desktop notification (`notify-send`, e.g. via mako), so you can see it worked.
+Bind it in `~/.config/sway/config`:
+
+```
+bindsym $mod+F1 exec savemanager hotkey save
+bindsym $mod+F3 exec savemanager hotkey load
+```
+
+Install the binary somewhere sway's `PATH` includes (`cargo install --path .`
+puts it in `~/.cargo/bin`; use the absolute path in the binding if needed).
+
+The game is detected, in order, from: the focused window (`steam_app_<id>`
+for Proton games), the focused window's process (`SteamGameId`, or a
+`steamapps/common/<dir>` path), and any single running Steam game. If none
+match, the last game you saved or loaded is used, and the notification says so.
+Games outside Steam (emulators) therefore rely on that fallback for now:
+run `savemanager save <game>` once to select them.
+
 Your own games go in `~/.config/savemanager/games.yaml`, using the manifest
 format. An entry with the same title as a manifest game replaces it:
 
@@ -39,6 +60,7 @@ Snapshots live in `~/.local/share/savemanager/snapshots/`.
 
 ## Status
 
-Manifest, overrides, path resolution (native Linux, Steam, Proton) and
-snapshots work from the command line. Still to do: global hotkeys, desktop
-notifications as feedback, and detecting the running game.
+Manifest, overrides, path resolution (native Linux, Steam, Proton),
+snapshots, running-game detection and notifying sway hotkeys work. Still to
+do: an evdev daemon for non-sway setups, and detecting non-Steam games
+(emulators).
