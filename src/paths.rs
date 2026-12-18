@@ -14,6 +14,8 @@ pub struct Paths {
     pub overrides: PathBuf,
     /// Root of all saved snapshots.
     pub snapshots: PathBuf,
+    /// Remembers the game last saved or loaded.
+    pub last_game: PathBuf,
 }
 
 impl Paths {
@@ -24,6 +26,7 @@ impl Paths {
             manifest: dirs.data_dir().join("manifest.yaml"),
             overrides: dirs.config_dir().join("games.yaml"),
             snapshots: dirs.data_dir().join("snapshots"),
+            last_game: dirs.data_dir().join("last_game"),
         })
     }
 }
